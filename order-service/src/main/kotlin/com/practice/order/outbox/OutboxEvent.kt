@@ -26,5 +26,25 @@ class OutboxEvent(
     var sent: Boolean = false,
 
     @Column(nullable = false)
-    val createdAt: LocalDateTime = LocalDateTime.now()
-)
+    var retryCount: Int = 0,
+
+    @Column(nullable = false)
+    val createdAt: LocalDateTime = LocalDateTime.now(),
+
+    var sentAt: LocalDateTime? = null
+) {
+    companion object {
+        const val MAX_RETRY_COUNT = 5
+    }
+
+    fun markAsSent() {
+        this.sent = true
+        this.sentAt = LocalDateTime.now()
+    }
+
+    fun incrementRetry() {
+        this.retryCount++
+    }
+
+    fun isRetryable(): Boolean = retryCount < MAX_RETRY_COUNT
+}
