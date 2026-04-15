@@ -17,7 +17,11 @@ class OutboxPublisher(
     @Scheduled(fixedDelay = 5000)
     @Transactional
     fun publishOutboxEvents() {
-        val events = outboxEventRepository.findBySentFalseOrderByCreatedAtAsc()
+        val events = outboxEventRepository.findPendingEvents()
+
+        if (events.isEmpty()) return
+
+        log.info("Found {} pending outbox events to publish", events.size)
 
         for (event in events) {
             try {
@@ -26,12 +30,18 @@ class OutboxPublisher(
                     RabbitMQConstants.ORDER_ROUTING_KEY,
                     event.payload
                 )
-                event.sent = true
+                event.markAsSent()
                 outboxEventRepository.save(event)
-                log.info("Published outbox event: id={}, type={}", event.id, event.eventType)
+                log.info("Published outbox event: id={}, type={}, aggregateId={}",
+                    event.id, event.eventType, event.aggregateId)
             } catch (e: Exception) {
-                log.error("Failed to publish outbox event: id={}", event.id, e)
-                break
+                event.incrementRetry()
+                outboxEventRepository.save(event)
+                log.error("Failed to publish outbox event: id={}, retryCount={}/{}",
+                    event.id, event.retryCount, OutboxEvent.MAX_RETRY_COUNT, e)
+                if (!event.isRetryable()) {
+                    log.error("Outbox event exhausted retries: id={}, type={}", event.id, event.eventType)
+                }
             }
         }
     }

@@ -11,6 +11,7 @@ import org.springframework.context.annotation.Configuration
 @Configuration
 class RabbitMQConfig {
 
+    // Order -> Payment
     @Bean
     fun orderExchange(): TopicExchange = TopicExchange(RabbitMQConstants.ORDER_EXCHANGE)
 
@@ -20,4 +21,15 @@ class RabbitMQConfig {
     @Bean
     fun orderPaymentBinding(orderExchange: TopicExchange, orderPaymentQueue: Queue): Binding =
         BindingBuilder.bind(orderPaymentQueue).to(orderExchange).with(RabbitMQConstants.ORDER_ROUTING_KEY)
+
+    // Payment -> Order (결제 결과 수신)
+    @Bean
+    fun paymentExchange(): TopicExchange = TopicExchange(RabbitMQConstants.PAYMENT_EXCHANGE)
+
+    @Bean
+    fun paymentOrderQueue(): Queue = Queue(RabbitMQConstants.PAYMENT_QUEUE, true)
+
+    @Bean
+    fun paymentOrderBinding(paymentExchange: TopicExchange, paymentOrderQueue: Queue): Binding =
+        BindingBuilder.bind(paymentOrderQueue).to(paymentExchange).with(RabbitMQConstants.PAYMENT_ROUTING_KEY)
 }
